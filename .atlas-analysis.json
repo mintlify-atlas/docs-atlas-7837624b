@@ -1,0 +1,122 @@
+{
+  "projectType": "ai-ml",
+  "projectName": "Sonore Phone Agent",
+  "projectDescription": "AI-powered phone agent system for handling business calls using OpenAI's Realtime API with multi-tenant support and call management.",
+  "theme": "aspen",
+  "primaryColor": "#2563eb",
+  "lightColor": "#3b82f6",
+  "darkColor": "#1e40af",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "architecture"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/call-lifecycle",
+              "concepts/multi-tenancy",
+              "concepts/instructions",
+              "concepts/tools"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/environment",
+              "configuration/tenant-setup",
+              "configuration/prompts"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/installation",
+              "deployment/docker",
+              "deployment/monitoring"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Webhooks",
+            "pages": [
+              "api/webhooks/overview",
+              "api/webhooks/incoming-calls",
+              "api/webhooks/call-events"
+            ]
+          },
+          {
+            "group": "Admin API",
+            "pages": [
+              "api/admin/calls",
+              "api/admin/metrics",
+              "api/admin/health"
+            ]
+          },
+          {
+            "group": "Post-Call Processing",
+            "pages": [
+              "api/post-call/overview",
+              "api/post-call/processing"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Guides",
+        "groups": [
+          {
+            "group": "Development",
+            "pages": [
+              "guides/custom-tools",
+              "guides/prompt-engineering",
+              "guides/testing"
+            ]
+          },
+          {
+            "group": "Operations",
+            "pages": [
+              "guides/capacity-management",
+              "guides/troubleshooting",
+              "guides/metrics"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "OpenAI Realtime API integration for voice calls",
+    "Multi-tenant architecture with isolated configurations",
+    "Dynamic capacity management and call routing",
+    "Custom tool execution framework for call transfers",
+    "Real-time call session management with WebSocket",
+    "Post-call transcript processing and summarization",
+    "MongoDB-based persistence for calls and configurations",
+    "Webhook-based event handling with deduplication"
+  ],
+  "publicApiSurface": [
+    "POST /api/v1/openai/webhook - OpenAI webhook endpoint",
+    "GET /api/v1/calls - List active call sessions",
+    "GET /api/v1/metrics/live - Live metrics endpoint",
+    "GET /api/v1/health - Health check endpoint",
+    "CallManager.start_call() - Start new call session",
+    "CallManager.stop_call() - Stop active call session",
+    "ToolExecutor.execute() - Execute custom tools",
+    "InstructionReader.get_prompt_by_tenant() - Fetch tenant instructions",
+    "ConfigReader.get_tenant_config() - Fetch tenant configuration",
+    "TenantResolver.resolve_tenant() - Resolve tenant from phone number"
+  ]
+}
