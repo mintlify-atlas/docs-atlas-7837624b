@@ -73,6 +73,7 @@
             "group": "Admin API",
             "pages": [
               "api/admin/calls",
+              "api/admin/cancel",
               "api/admin/metrics",
               "api/admin/health"
             ]

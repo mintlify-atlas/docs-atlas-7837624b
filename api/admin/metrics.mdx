@@ -7,7 +7,7 @@ description: "Get real-time metrics for call processing and system performance"
 
 ### Global Metrics
 
-```
+```http
 GET /api/v1/metrics/live
 ```
 
@@ -15,11 +15,19 @@ Retrieve aggregated metrics across all tenants.
 
 ### Tenant-Specific Metrics
 
-```
+```http
 GET /api/v1/metrics/live/{tenant_id}
 ```
 
 Retrieve metrics for a specific tenant.
+
+### Capacity Debug Metrics
+
+```http
+GET /api/v1/metrics/capacity/debug
+```
+
+Get detailed capacity state for debugging capacity issues. Returns active, accepted, and pending call states.
 
 ## Authentication
 
@@ -105,6 +113,8 @@ curl -X GET https://your-domain.com/api/v1/metrics/live/tenant_123 \
 
 ## Example Response
 
+### Metrics Response
+
 ```json
 {
   "active_calls": 3,
@@ -119,6 +129,35 @@ curl -X GET https://your-domain.com/api/v1/metrics/live/tenant_123 \
   "failed_calls": 3,
   "referred_calls": 7,
   "minutes_processed": 1247.5
+}
+```
+
+### Capacity Debug Response
+
+```json
+{
+  "active_count": 5,
+  "active_calls": [
+    {"call_id": "call_abc123", "status": "RUNNING"},
+    {"call_id": "call_def456", "status": "RUNNING"}
+  ],
+  "accepted_count": 8,
+  "accepted_call_ids": ["call_abc123", "call_def456"],
+  "pending_count": 2,
+  "pending_call_ids": ["call_ghi789", "call_jkl012"],
+  "pending_by_tenant_count": {
+    "tenant_1": 1,
+    "tenant_2": 1
+  },
+  "pending_by_tenant": {
+    "tenant_1": ["call_ghi789"],
+    "tenant_2": ["call_jkl012"]
+  },
+  "pending_tenant_by_call_id_count": 2,
+  "pending_tenant_by_call_id": {
+    "call_ghi789": "tenant_1",
+    "call_jkl012": "tenant_2"
+  }
 }
 ```
 
