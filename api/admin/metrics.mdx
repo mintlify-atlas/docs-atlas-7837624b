@@ -1,0 +1,156 @@
+---
+title: "Live Metrics"
+description: "Get real-time metrics for call processing and system performance"
+---
+
+## Endpoints
+
+### Global Metrics
+
+```
+GET /api/v1/metrics/live
+```
+
+Retrieve aggregated metrics across all tenants.
+
+### Tenant-Specific Metrics
+
+```
+GET /api/v1/metrics/live/{tenant_id}
+```
+
+Retrieve metrics for a specific tenant.
+
+## Authentication
+
+These endpoints require admin authentication using the `require_admin` security dependency.
+
+<ParamField header="X-Admin-Token" type="string" required>
+  Admin authentication token configured in your environment settings
+</ParamField>
+
+## Path Parameters
+
+<ParamField path="tenant_id" type="string">
+  Unique identifier for the tenant (only for tenant-specific endpoint)
+</ParamField>
+
+## Response
+
+Returns a JSON object with real-time metrics tracked by the `LiveMetricsStore`.
+
+<ResponseField name="active_calls" type="integer">
+  Number of calls currently active (started but not yet ended)
+</ResponseField>
+
+<ResponseField name="accepted_calls" type="integer">
+  Total number of calls accepted since server start
+</ResponseField>
+
+<ResponseField name="rejected_calls_capacity" type="integer">
+  Number of calls rejected due to insufficient capacity (max concurrent calls reached)
+</ResponseField>
+
+<ResponseField name="rejected_calls_tenant_not_configured" type="integer">
+  Number of calls rejected because the tenant is not configured in the system
+</ResponseField>
+
+<ResponseField name="rejected_calls_instructions_missing" type="integer">
+  Number of calls rejected because instructions could not be found for the tenant
+</ResponseField>
+
+<ResponseField name="instructions_db_errors" type="integer">
+  Number of database errors encountered while fetching instructions
+</ResponseField>
+
+<ResponseField name="fallback_instructions_used" type="integer">
+  Number of times fallback instructions were used instead of tenant-specific instructions
+</ResponseField>
+
+<ResponseField name="started_calls" type="integer">
+  Total number of calls that have started processing
+</ResponseField>
+
+<ResponseField name="ended_calls" type="integer">
+  Total number of calls that have ended (completed, hung up, or errored)
+</ResponseField>
+
+<ResponseField name="failed_calls" type="integer">
+  Number of calls that ended with an error
+</ResponseField>
+
+<ResponseField name="referred_calls" type="integer">
+  Number of calls that were referred (transferred) to another destination
+</ResponseField>
+
+<ResponseField name="minutes_processed" type="number">
+  Total minutes of call audio processed by the system
+</ResponseField>
+
+## Example Request
+
+### Global Metrics
+
+```bash
+curl -X GET https://your-domain.com/api/v1/metrics/live \
+  -H "X-Admin-Token: your-admin-token"
+```
+
+### Tenant Metrics
+
+```bash
+curl -X GET https://your-domain.com/api/v1/metrics/live/tenant_123 \
+  -H "X-Admin-Token: your-admin-token"
+```
+
+## Example Response
+
+```json
+{
+  "active_calls": 3,
+  "accepted_calls": 150,
+  "rejected_calls_capacity": 12,
+  "rejected_calls_tenant_not_configured": 5,
+  "rejected_calls_instructions_missing": 2,
+  "instructions_db_errors": 1,
+  "fallback_instructions_used": 8,
+  "started_calls": 145,
+  "ended_calls": 142,
+  "failed_calls": 3,
+  "referred_calls": 7,
+  "minutes_processed": 1247.5
+}
+```
+
+## Metrics Interpretation
+
+### Call Flow Metrics
+
+- **Accepted** → **Started** → **Ended**: Normal call flow progression
+- High **rejected_calls_capacity**: Consider increasing `max_concurrent_calls` setting
+- High **rejected_calls_tenant_not_configured**: Tenants attempting calls without proper setup
+- High **rejected_calls_instructions_missing**: Instructions not properly configured in database
+
+### Quality Metrics
+
+- **failed_calls / ended_calls**: Error rate percentage
+- **fallback_instructions_used**: How often the system falls back to default instructions
+- **instructions_db_errors**: Database connectivity or query issues
+
+### Capacity Metrics
+
+- **active_calls**: Current load on the system
+- **minutes_processed**: Total processing volume
+
+## Use Cases
+
+- **Real-time Monitoring**: Track system performance and call processing status
+- **Capacity Planning**: Analyze rejection rates to determine if capacity needs adjustment
+- **Tenant Health**: Monitor per-tenant metrics to identify configuration issues
+- **SLA Tracking**: Calculate success rates and error rates for service level agreements
+- **Billing**: Use `minutes_processed` for usage-based billing
+
+## Related Endpoints
+
+- [GET /api/v1/calls](/api/admin/calls) - List active call sessions
+- [GET /api/v1/health](/api/admin/health) - Basic health check

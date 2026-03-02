@@ -1,0 +1,283 @@
+---
+title: Environment Variables
+description: Complete reference for Sonore Phone Agent environment variables and configuration settings
+---
+
+The Sonore Phone Agent uses environment variables for configuration. All settings are defined in `src/core/settings.py` and loaded from a `.env` file.
+
+## Configuration Loading
+
+The application uses Pydantic settings with the following behavior:
+- Reads from `.env` file in the project root
+- Environment variables override `.env` file values
+- Case-insensitive variable names
+- Extra unknown variables are ignored
+
+## General Settings
+
+<ParamField path="APP_NAME" type="string" default="sonore-phone-agent">
+  Application name identifier
+</ParamField>
+
+<ParamField path="DEBUG" type="boolean" default="false">
+  Enable debug mode for verbose logging and development features
+</ParamField>
+
+<ParamField path="APP_ENV" type="string" default="prod">
+  Application environment. Set to `test` to skip required environment variable validation
+  
+  **Options:** `prod`, `dev`, `test`
+</ParamField>
+
+<ParamField path="LOG_LEVEL" type="string" default="WARNING">
+  Logging verbosity level
+  
+  **Options:** `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`
+</ParamField>
+
+## Database Settings
+
+<ParamField path="MONGODB_URI" type="string" default="mongodb://localhost:27017" required>
+  MongoDB connection URI
+  
+  **Example:**
+  ```
+  mongodb://localhost:27017
+  mongodb+srv://user:password@cluster.mongodb.net/
+  ```
+</ParamField>
+
+<ParamField path="MONGODB_DB" type="string" required>
+  MongoDB database name for storing call data and tenant configurations
+</ParamField>
+
+<ParamField path="MONGODB_TRANSCRIPTS_COLLECTION" type="string" default="calls-transcripts">
+  Collection name for storing call transcripts and conversation items
+</ParamField>
+
+<ParamField path="MONGODB_METADATA_COLLECTION" type="string" default="calls-metadata">
+  Collection name for storing call metadata, summaries, and token metrics
+</ParamField>
+
+## OpenAI Settings
+
+<ParamField path="OPENAI_API_KEY" type="string" required>
+  OpenAI API key for authentication
+  
+  **Security:** This is a secret value. Store securely and never commit to version control.
+</ParamField>
+
+<ParamField path="OPENAI_PROJECT_ID" type="string" required>
+  OpenAI project identifier for tracking usage and billing
+</ParamField>
+
+<ParamField path="OPENAI_BASE_URL" type="string" default="https://api.openai.com/v1">
+  Base URL for OpenAI API. Change this to use a custom endpoint or proxy
+</ParamField>
+
+<ParamField path="OPENAI_SUMMARY_MODEL" type="string" default="gpt-5-mini">
+  Model used for generating post-call summaries
+</ParamField>
+
+<ParamField path="OPENAI_WEBHOOK_SECRET" type="string" default="changeme">
+  Secret for validating incoming webhooks from OpenAI
+  
+  **Security:** Change this from the default value in production
+</ParamField>
+
+## Realtime Model Settings
+
+<ParamField path="OPENAI_SIP_MODEL" type="string" default="gpt-realtime">
+  OpenAI Realtime model for SIP-based calls
+</ParamField>
+
+<ParamField path="OPENAI_WS_REALTIME_MODEL" type="string" default="gpt-realtime-mini">
+  OpenAI Realtime model for WebSocket-based calls
+</ParamField>
+
+<ParamField path="OPENAI_WS_URL" type="string" default="wss://api.openai.com/v1/realtime?" required>
+  WebSocket URL for OpenAI Realtime API
+</ParamField>
+
+<ParamField path="WS_SAMPLE_RATES" type="integer" default="24000">
+  Audio sample rate in Hz for WebSocket connections
+</ParamField>
+
+<ParamField path="WS_CHUNK_SIZE" type="integer" default="1024">
+  Audio chunk size in bytes for WebSocket streaming
+</ParamField>
+
+## Voice & Conversation Settings
+
+<ParamField path="DEFAULT_VOICE" type="string" default="marin">
+  Default voice for the AI agent
+  
+  **Options:** Check OpenAI Realtime API documentation for available voices
+</ParamField>
+
+<ParamField path="VOICE_SPEED" type="float" default="1.0">
+  Speech speed multiplier. Range: 0.5 to 2.0
+  
+  - `1.0` = normal speed
+  - `< 1.0` = slower
+  - `> 1.0` = faster
+</ParamField>
+
+<ParamField path="MAX_OUTPUT_TOKENS" type="integer" default="4096">
+  Maximum number of tokens in AI responses
+</ParamField>
+
+<ParamField path="TOOL_CHOICE" type="string" default="auto">
+  Tool calling behavior for the AI agent
+  
+  **Options:** `auto`, `required`, `none`
+</ParamField>
+
+<ParamField path="MAX_CONCURRENT_CALLS" type="integer" default="100">
+  Maximum number of simultaneous active calls
+</ParamField>
+
+## Prompt Configuration
+
+<ParamField path="INSTRUCTIONS_FILE" type="string" default="baseline.md">
+  Filename for the main instruction prompt in the prompts folder
+  
+  **Location:** `data/prompts/`
+</ParamField>
+
+<ParamField path="GREETING_FILE" type="string" default="greeting.md">
+  Filename for the greeting prompt in the prompts folder
+  
+  **Location:** `data/prompts/`
+</ParamField>
+
+## Email Settings (SMTP)
+
+<ParamField path="SMTP_SERVER" type="string" default="smtp.mail.me.com">
+  SMTP server hostname for sending emails
+</ParamField>
+
+<ParamField path="SMTP_PORT" type="integer" default="587">
+  SMTP server port. Common values:
+  - `587` = TLS (recommended)
+  - `465` = SSL
+  - `25` = unencrypted
+</ParamField>
+
+<ParamField path="SMTP_USER" type="string">
+  SMTP authentication username
+</ParamField>
+
+<ParamField path="SMTP_PW" type="string">
+  SMTP authentication password
+  
+  **Security:** This is a secret value. Store securely.
+</ParamField>
+
+<ParamField path="SMTP_FROM" type="string">
+  Email address to use as sender for outgoing emails
+</ParamField>
+
+<ParamField path="SMTP_TO" type="string">
+  Default recipient email address for summaries
+</ParamField>
+
+<ParamField path="SMTP_BCC" type="string">
+  Blind carbon copy (BCC) recipient for all outgoing emails
+</ParamField>
+
+## API Endpoints
+
+<ParamField path="POST_CALL_URI" type="string" default="http://127.0.0.1:8001">
+  URI for post-call processing webhook
+</ParamField>
+
+<ParamField path="CALLS_URI" type="string" default="http://localhost:8000/">
+  Base URI for the calls API service
+</ParamField>
+
+## Authentication
+
+<ParamField path="ADMIN_TOKEN" type="string" default="changeme">
+  Administrative API token for protected endpoints
+  
+  **Security:** Change this from the default value in production. This token provides full access to administrative functions.
+</ParamField>
+
+## Example .env File
+
+```bash
+# Environment
+APP_ENV=prod
+DEBUG=false
+LOG_LEVEL=INFO
+
+# Database
+MONGODB_URI=mongodb+srv://user:password@cluster.mongodb.net/
+MONGODB_DB=sonore-phone-agent
+
+# OpenAI
+OPENAI_API_KEY=sk-proj-...
+OPENAI_PROJECT_ID=proj_...
+OPENAI_SUMMARY_MODEL=gpt-5-mini
+OPENAI_WS_REALTIME_MODEL=gpt-realtime-mini
+OPENAI_WS_URL=wss://api.openai.com/v1/realtime?
+
+# Voice Settings
+DEFAULT_VOICE=marin
+VOICE_SPEED=1.0
+MAX_OUTPUT_TOKENS=4096
+
+# Call Management
+MAX_CONCURRENT_CALLS=50
+
+# Prompts
+INSTRUCTIONS_FILE=baseline.md
+GREETING_FILE=greeting.md
+
+# Email
+SMTP_SERVER=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=notifications@example.com
+SMTP_PW=your-app-password
+SMTP_FROM=notifications@example.com
+SMTP_TO=admin@example.com
+
+# Security
+ADMIN_TOKEN=your-secure-admin-token-here
+OPENAI_WEBHOOK_SECRET=your-webhook-secret-here
+
+# APIs
+POST_CALL_URI=http://127.0.0.1:8001
+CALLS_URI=http://localhost:8000/
+```
+
+## Validation Rules
+
+The following environment variables are **required** when `APP_ENV` is not set to `test`:
+
+- `OPENAI_API_KEY`
+- `OPENAI_PROJECT_ID`
+- `OPENAI_WS_URL`
+
+If any required variable is missing, the application will fail to start with a `ValueError` listing the missing variables.
+
+## Accessing Settings in Code
+
+Settings are accessible via the global `settings` object:
+
+```python
+from src.core.settings import settings
+
+# Access configuration
+db_uri = settings.mongodb_uri.get_secret_value()
+model = settings.ws_realtime_model
+max_calls = settings.max_concurrent_calls
+
+# Computed fields
+ws_endpoint = settings.ws_server_endpoint
+```
+
+<Note>
+  Secret values (like API keys and passwords) are stored as `SecretStr` types. Use `.get_secret_value()` to access the actual string value.
+</Note>

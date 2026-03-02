@@ -1,80 +1,377 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quickstart
+description: Get your first AI phone agent running in under 5 minutes
 ---
 
-## Get started in three steps
+## Prerequisites
 
-Get your documentation site running locally and make your first customization.
-
-### Step 1: Set up your local environment
-
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
+Before you begin, make sure you have:
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Python 3.12+" icon="python">
+    Required for async features and modern syntax
+  </Card>
+  <Card title="MongoDB" icon="database">
+    Local or cloud instance for data persistence
+  </Card>
+  <Card title="OpenAI API Key" icon="key">
+    With access to Realtime API capabilities
+  </Card>
+  <Card title="Webhook Secret" icon="lock">
+    From OpenAI for webhook verification
+  </Card>
 </CardGroup>
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+  This guide uses `uv` for package management. You can also use `pip` or `poetry` if you prefer.
 </Note>
+
+## Installation
+
+<Steps>
+  <Step title="Clone the Repository">
+    Get the source code and navigate to the project directory:
+
+    ```bash
+    git clone <repository-url>
+    cd sonore-phone-agent
+    ```
+  </Step>
+
+  <Step title="Create Virtual Environment">
+    Set up an isolated Python environment:
+
+    ```bash
+    uv venv
+    source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+    ```
+  </Step>
+
+  <Step title="Install Dependencies">
+    Install the project and all required packages:
+
+    ```bash
+    uv pip install -e .
+    ```
+
+    This installs the dependencies from `pyproject.toml`:
+    - **FastAPI** - Web framework
+    - **Pydantic** - Data validation
+    - **httpx** - Async HTTP client
+    - **pymongo** - MongoDB driver
+    - **openai** - OpenAI SDK
+    - **websockets** - WebSocket client
+    - **phonenumbers** - Phone number parsing
+  </Step>
+</Steps>
+
+## Configuration
+
+<Steps>
+  <Step title="Create Environment File">
+    Create a `.env` file in the project root:
+
+    ```bash .env
+    # OpenAI Configuration
+    OPENAI_API_KEY=sk-proj-...
+    OPENAI_WEBHOOK_SECRET=whsec_...
+    WS_SERVER_URL=wss://api.openai.com/v1/realtime?model=gpt-4o-realtime-preview-2024-12-17&
+
+    # MongoDB Configuration
+    MONGODB_URI=mongodb://localhost:27017
+
+    # Capacity Management
+    MAX_CONCURRENT_CALLS=5
+    MAX_CONCURRENT_CALLS_PER_TENANT=3
+
+    # Post-Call Processing
+    POST_CALL_URI=http://localhost:8001
+    ```
+
+    <Warning>
+      Never commit your `.env` file to version control. Add it to `.gitignore` to keep your secrets safe.
+    </Warning>
+  </Step>
+
+  <Step title="Configure MongoDB">
+    Ensure MongoDB is running and accessible:
+
+    ```bash
+    # If using Docker:
+    docker run -d -p 27017:27017 --name mongodb mongo:latest
+
+    # Or install locally following MongoDB documentation
+    ```
+
+    The system will create the following collections automatically:
+    - `call_registries` - Call metadata and transcripts
+    - `tenant_configs` - Per-tenant configurations
+    - `prompts` - System and greeting prompts
+  </Step>
+
+  <Step title="Set Up Initial Tenant">
+    Insert a tenant configuration in MongoDB. You can use MongoDB Compass or the CLI:
+
+    ```javascript
+    // Connect to your database
+    use phone_agent
+
+    // Insert tenant config
+    db.tenant_configs.insertOne({
+      tenant_id: "demo-tenant",
+      dialed_numbers: ["+1234567890"],
+      features: {
+        call_transfer_enabled: true,
+        transfer_phone_number: "+1987654321"
+      },
+      created_at: new Date(),
+      updated_at: new Date()
+    })
+
+    // Insert greeting prompt
+    db.prompts.insertOne({
+      tenant_id: "demo-tenant",
+      prompt_type: "greeting",
+      text: "Hello! Thanks for calling. How can I help you today?",
+      active: true,
+      created_at: new Date()
+    })
+
+    // Insert instruction prompt
+    db.prompts.insertOne({
+      tenant_id: "demo-tenant",
+      prompt_type: "instruction",
+      text: "You are a helpful customer service assistant. Answer questions politely and offer to transfer to a specialist if needed.",
+      active: true,
+      created_at: new Date()
+    })
+    ```
+  </Step>
+</Steps>
+
+## Running the System
+
+Sonore Phone Agent consists of two FastAPI applications that work together:
+
+<Steps>
+  <Step title="Start the Call Handler">
+    This service handles incoming webhook events and manages active call sessions:
+
+    ```bash
+    uvicorn src.apps.calls.main:app --reload --port 8000
+    ```
+
+    You should see:
+    ```
+    INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+    INFO:     Started reloader process
+    INFO:     Started server process
+    INFO:     Waiting for application startup.
+    INFO:     Application startup complete.
+    ```
+
+    <Tip>
+      The `--reload` flag enables auto-reload on code changes. Remove it in production.
+    </Tip>
+  </Step>
+
+  <Step title="Start the Post-Call Processor">
+    In a new terminal, start the post-call processing service:
+
+    ```bash
+    source .venv/bin/activate  # Activate venv again
+    uvicorn src.apps.post_call.main:app --reload --port 8001
+    ```
+
+    This service handles:
+    - Call transcript processing
+    - Summary generation
+    - Analytics and metrics
+  </Step>
+
+  <Step title="Verify Health">
+    Check that both services are running:
+
+    ```bash
+    # Call handler health check
+    curl http://localhost:8000/health
+    # Response: {"status":"ok"}
+
+    # Check active calls (should be empty initially)
+    curl http://localhost:8000/api/v1/calls
+    # Response: {"calls":[]}
+    ```
+  </Step>
+</Steps>
+
+## Testing Webhook Flow
+
+To test the complete call flow, you'll need to expose your local server to the internet for OpenAI webhooks:
+
+<Steps>
+  <Step title="Set Up Tunnel">
+    Use ngrok or a similar tool to expose your local server:
+
+    ```bash
+    ngrok http 8000
+    ```
+
+    Copy the HTTPS URL (e.g., `https://abc123.ngrok.io`)
+  </Step>
+
+  <Step title="Configure OpenAI Webhook">
+    In your OpenAI dashboard, set the webhook URL to:
+    ```
+    https://abc123.ngrok.io/api/v1/openai/webhook
+    ```
+
+    The system will verify the webhook signature on every request:
+
+    ```python
+    # From src/apps/calls/api/v1/endpoints/openai_webhook.py:74
+    event = client.webhooks.unwrap(
+        raw_body,
+        headers=headers,
+        secret=settings.openai_webhook_secret.get_secret_value(),
+    )
+    ```
+  </Step>
+
+  <Step title="Make a Test Call">
+    Call the phone number associated with your tenant configuration. The system will:
+
+    1. **Receive webhook** - OpenAI sends `realtime.call.incoming` event
+    2. **Resolve tenant** - Match dialed number to tenant
+    3. **Check capacity** - Verify concurrent call limits
+    4. **Fetch instructions** - Load prompts from MongoDB
+    5. **Accept call** - Send acceptance to OpenAI
+    6. **Start session** - Create WebSocket connection
+    7. **Handle conversation** - Process audio and execute tools
+    8. **Post-process** - Generate transcript and summary
+
+    <Note>
+      Watch the terminal logs to see each step in real-time. The structured logging shows the complete call lifecycle.
+    </Note>
+  </Step>
+</Steps>
+
+## Understanding the Call Flow
+
+Here's what happens during a typical call:
+
+```mermaid
+sequenceDiagram
+    participant Caller
+    participant OpenAI
+    participant Webhook
+    participant CallManager
+    participant WebSocket
+    participant PostCall
+
+    Caller->>OpenAI: Dials phone number
+    OpenAI->>Webhook: POST /api/v1/openai/webhook
+    Webhook->>Webhook: Verify signature
+    Webhook->>Webhook: Check capacity
+    Webhook->>CallManager: start_call()
+    Webhook->>OpenAI: Accept call
+    CallManager->>WebSocket: Connect to Realtime API
+    WebSocket->>Caller: Stream audio (greeting)
+    Caller->>WebSocket: Speak (audio input)
+    WebSocket->>WebSocket: Process conversation
+    Caller->>OpenAI: Hangs up
+    OpenAI->>Webhook: realtime.call.ended
+    Webhook->>CallManager: stop_call()
+    CallManager->>PostCall: POST /api/v1/process
+    PostCall->>PostCall: Generate transcript
+```
+
+## Monitoring Active Calls
+
+The system provides real-time visibility into call sessions:
+
+```bash
+# List all active calls
+curl http://localhost:8000/api/v1/calls
+
+# Response example:
+{
+  "calls": [
+    {
+      "call_id": "call_abc123",
+      "status": "running"
+    }
+  ]
+}
+```
+
+```bash
+# Get live metrics
+curl http://localhost:8000/api/v1/metrics/live
+
+# Response example:
+{
+  "timestamp": "2024-03-02T14:30:00Z",
+  "active_calls": 2,
+  "total_accepted": 15,
+  "total_rejected": 3
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Architecture Deep Dive" icon="diagram-project" href="/architecture">
+    Learn how the components work together
+  </Card>
+  <Card title="Custom Tools" icon="wrench" href="/guides/custom-tools">
+    Build custom tools for your phone agent
+  </Card>
+  <Card title="Prompt Engineering" icon="wand-magic-sparkles" href="/guides/prompt-engineering">
+    Optimize your agent's conversation flow
+  </Card>
+  <Card title="Production Deployment" icon="server" href="/deployment/docker">
+    Deploy with Docker and best practices
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Webhook verification failed">
+    **Problem**: `401 Unauthorized - Invalid signature`
+
+    **Solution**: Verify your `OPENAI_WEBHOOK_SECRET` in `.env` matches the secret in your OpenAI dashboard.
+  </Accordion>
+
+  <Accordion title="MongoDB connection error">
+    **Problem**: `pymongo.errors.ServerSelectionTimeoutError`
+
+    **Solution**: 
+    - Check MongoDB is running: `docker ps` or `mongosh`
+    - Verify `MONGODB_URI` in `.env`
+    - Ensure no firewall blocking port 27017
+  </Accordion>
+
+  <Accordion title="Call rejected for capacity">
+    **Problem**: Calls are rejected with `capacity` reason
+
+    **Solution**: Increase limits in `.env`:
+    ```bash
+    MAX_CONCURRENT_CALLS=10
+    MAX_CONCURRENT_CALLS_PER_TENANT=5
+    ```
+  </Accordion>
+
+  <Accordion title="Post-call processing fails">
+    **Problem**: Errors in post-call webhook
+
+    **Solution**: 
+    - Verify post-call service is running on port 8001
+    - Check `POST_CALL_URI` in `.env`
+    - Review logs in post-call terminal
+  </Accordion>
+</AccordionGroup>
+
+<Warning>
+  **Running into issues?** Check the [Troubleshooting Guide](/guides/troubleshooting) for more detailed solutions, or review the logs with structured event names for debugging.
+</Warning>

@@ -1,0 +1,245 @@
+---
+title: POST /api/v1/process
+description: Enqueue a call for post-call processing with transcript summarization and email notification
+---
+
+## Endpoint
+
+```
+POST /api/v1/process
+```
+
+Triggers asynchronous processing for a completed call. The endpoint is idempotent and will not re-process calls that are already completed.
+
+## Request Body
+
+<ParamField body="call_id" type="string" required>
+  Unique identifier for the call (minimum 8 characters)
+  
+  Example: `"call_abc123xyz"`
+</ParamField>
+
+<ParamField body="tenant_id" type="string" required>
+  Tenant identifier for configuration lookup (minimum 3 characters)
+  
+  Example: `"tenant-production-001"`
+</ParamField>
+
+## Response
+
+Returns `202 Accepted` with processing status.
+
+<ResponseField name="call_id" type="string">
+  The call identifier from the request
+</ResponseField>
+
+<ResponseField name="tenant_id" type="string">
+  The tenant identifier from the request
+</ResponseField>
+
+<ResponseField name="enqueued" type="boolean">
+  Whether the call was successfully added to the processing queue
+  
+  - `true`: Call was enqueued for processing
+  - `false`: Call was already queued, in-progress, or completed
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  Processing status indicator
+  
+  Possible values:
+  - `"queued"`: Call enqueued successfully
+  - `"already_queued_or_in_progress"`: Call is already being processed
+  - `"already_completed"`: Call was previously completed (idempotent rejection)
+</ResponseField>
+
+## Example Request
+
+```bash
+curl -X POST https://api.example.com/api/v1/process \
+  -H "Content-Type: application/json" \
+  -d '{
+    "call_id": "call_abc123xyz",
+    "tenant_id": "tenant-production-001"
+  }'
+```
+
+## Example Responses
+
+### Successfully Enqueued
+
+```json
+{
+  "call_id": "call_abc123xyz",
+  "tenant_id": "tenant-production-001",
+  "enqueued": true,
+  "status": "queued"
+}
+```
+
+### Already Completed
+
+```json
+{
+  "call_id": "call_abc123xyz",
+  "tenant_id": "tenant-production-001",
+  "enqueued": false,
+  "status": "already_completed"
+}
+```
+
+### Already In Progress
+
+```json
+{
+  "call_id": "call_abc123xyz",
+  "tenant_id": "tenant-production-001",
+  "enqueued": false,
+  "status": "already_queued_or_in_progress"
+}
+```
+
+## Processing Behavior
+
+### Idempotency
+
+The endpoint implements idempotency at two levels:
+
+1. **Database-level**: Checks `processed_status` in MongoDB before enqueuing
+2. **Queue-level**: Rejects duplicate `(call_id, tenant_id)` pairs already in queue or being processed
+
+Source: `src/apps/post_call/api/v1/endpoints/process.py:65-86`
+
+### Status Checking
+
+Before enqueuing, the endpoint:
+
+1. Queries MongoDB for existing `processed_status`
+2. Returns `already_completed` if status is `completed`
+3. Sets status to `pending` for all other cases
+4. Proceeds with queue enqueue operation
+
+This check is **best-effort** — if MongoDB is unavailable, the request can still succeed by enqueuing to the in-memory queue.
+
+Source: `src/apps/post_call/api/v1/endpoints/process.py:56-116`
+
+### Queue Management
+
+The `CallQueue` prevents duplicates:
+
+```python
+class CallQueue:
+    def __init__(self):
+        self.queue: asyncio.Queue[CallJob] = asyncio.Queue()
+        self.queued_keys: set[tuple[str, str]] = set()
+        self.in_progress_keys: set[tuple[str, str]] = set()
+```
+
+A job is rejected if its `(call_id, tenant_id)` key exists in either set.
+
+Source: `src/apps/post_call/app/call_queue.py:19-46`
+
+## Error Responses
+
+### 400 Bad Request
+
+Returned when validation fails:
+
+```json
+{
+  "detail": "call_id is required"
+}
+```
+
+```json
+{
+  "detail": "tenant_id is required"
+}
+```
+
+Source: `src/apps/post_call/api/v1/endpoints/process.py:36-42`
+
+### 500 Internal Server Error
+
+Returned when the call queue is not initialized:
+
+```json
+{
+  "detail": "call queue not initialized"
+}
+```
+
+This indicates a serious application startup failure.
+
+Source: `src/apps/post_call/api/v1/endpoints/process.py:52-54`
+
+## Background Processing
+
+After a call is enqueued, the background worker performs:
+
+1. **Fetch Data**: Retrieves transcript and metadata from MongoDB
+2. **Assemble Transcript**: Reconstructs ordered transcript from linked items
+3. **Check Empty**: Detects empty transcripts (seq ≤ 2 or no content)
+4. **Summarize**: Calls OpenAI API for non-empty transcripts
+5. **Send Email**: Delivers summary to tenant recipients
+6. **Update Status**: Sets `processed_status` to `completed`
+
+See [Post-Call Processing Overview](/api/post-call/overview) for detailed flow.
+
+## Manual Reprocessing
+
+Failed calls can be manually reprocessed:
+
+- **Allowed**: Calls with `processed_status` = `failed` or `pending`
+- **Blocked**: Calls with `processed_status` = `completed`
+
+To reprocess a failed call, simply POST to this endpoint again with the same `call_id` and `tenant_id`.
+
+Source: `src/apps/post_call/api/v1/endpoints/process.py:28-34`
+
+## Schema Reference
+
+### ProcessRequest
+
+```python
+class ProcessRequest(BaseModel):
+    call_id: str = Field(..., min_length=8)
+    tenant_id: str = Field(..., min_length=3)
+```
+
+Source: `src/apps/post_call/api/v1/endpoints/process.py:14-16`
+
+### ProcessResponse
+
+```python
+class ProcessResponse(BaseModel):
+    call_id: str
+    tenant_id: str
+    enqueued: bool
+    status: str
+```
+
+Source: `src/apps/post_call/api/v1/endpoints/process.py:19-23`
+
+### CallJob
+
+```python
+@dataclass(frozen=True)
+class CallJob:
+    call_id: str
+    tenant_id: str
+    attempt: int = 1  # For retry tracking
+```
+
+Source: `src/apps/post_call/app/call_queue.py:7-11`
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Processing Overview" icon="diagram-project" href="/api/post-call/overview">
+    Learn about the complete processing flow
+  </Card>
+  <Card title="Webhooks" icon="webhook" href="/api/webhooks/overview">
+    Configure webhooks for processing events
+  </Card>
+</CardGroup>

@@ -1,0 +1,208 @@
+---
+title: Introduction
+description: Welcome to Sonore Phone Agent - an AI-powered phone agent system for handling business calls
+---
+
+## What is Sonore Phone Agent?
+
+Sonore Phone Agent is a production-ready, AI-powered phone system that handles business calls using OpenAI's Realtime API. Built on FastAPI and Python 3.12+, it provides a complete solution for managing voice interactions with real-time AI capabilities, multi-tenant support, and enterprise-grade reliability.
+
+The system processes incoming phone calls, engages callers with natural conversations, executes custom tools (like call transfers), and provides detailed transcripts and analytics for every interaction.
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get your first phone agent running in under 5 minutes
+  </Card>
+  <Card title="Architecture" icon="diagram-project" href="/architecture">
+    Understand the system design and data flow
+  </Card>
+  <Card title="Call Lifecycle" icon="phone" href="/concepts/call-lifecycle">
+    Learn how calls are processed from webhook to completion
+  </Card>
+  <Card title="Multi-Tenancy" icon="users" href="/concepts/multi-tenancy">
+    Configure isolated environments for different clients
+  </Card>
+</CardGroup>
+
+## Key Features
+
+Sonore Phone Agent delivers enterprise-grade voice AI capabilities:
+
+<AccordionGroup>
+  <Accordion title="OpenAI Realtime API Integration" icon="microphone-lines">
+    Native integration with OpenAI's Realtime API for low-latency voice interactions. Supports WebSocket-based bidirectional audio streaming with automatic speech recognition and text-to-speech synthesis.
+  </Accordion>
+
+  <Accordion title="Multi-Tenant Architecture" icon="building">
+    Complete isolation between tenants with dedicated configurations, prompts, and tools. Each tenant gets their own phone number routing, capacity limits, and customization options.
+
+    ```python
+    # Example: Tenant resolution from dialed number
+    tenant_resolver = TenantResolver()
+    tenant_id = await tenant_resolver.resolve_tenant(dialed_number)
+    ```
+  </Accordion>
+
+  <Accordion title="Dynamic Capacity Management" icon="gauge-high">
+    Intelligent call routing with configurable limits at both global and per-tenant levels. The system automatically rejects calls when capacity is reached and tracks pending vs. active sessions.
+
+    ```python
+    # From src/apps/calls/app/call_manager.py:32
+    max_concurrent: int = settings.max_concurrent_calls
+    ```
+  </Accordion>
+
+  <Accordion title="Custom Tool Execution" icon="wrench">
+    Extensible framework for executing actions during calls. Built-in support for call transfers with a pluggable architecture for adding custom tools.
+
+    ```python
+    # From src/apps/calls/app/call_session.py:524
+    async def handle_tool_execution(
+        self, invocation: ToolInvocation
+    ) -> ToolResult:
+        result = await self.tool_executor.execute(invocation)
+        return result
+    ```
+  </Accordion>
+
+  <Accordion title="Real-Time Session Management" icon="circle-nodes">
+    WebSocket-based call sessions with comprehensive state tracking. Each session manages its own lifecycle, tool invocations, and transcript collection.
+
+    ```python
+    # From src/apps/calls/app/call_session.py:29
+    class CallSessionStatus(str, Enum):
+        NEW = "new"
+        RUNNING = "running"
+        STOPPING = "stopping"
+        FINISHED = "finished"
+        FAILED = "failed"
+        CANCELLED = "cancelled"
+    ```
+  </Accordion>
+
+  <Accordion title="Post-Call Processing" icon="file-chart-line">
+    Automatic transcript generation and post-call webhook processing. Every completed call triggers a processing pipeline for summarization and analytics.
+
+    ```python
+    # From src/apps/calls/app/call_session.py:616
+    async def post_process(self) -> None:
+        url = f"{settings.post_call_uri}/api/v1/process"
+        payload = {"call_id": self.call_id, "tenant_id": self.tenant_id}
+        # Retry logic with exponential backoff
+    ```
+  </Accordion>
+
+  <Accordion title="MongoDB Persistence" icon="database">
+    Scalable storage for call registries, transcripts, tenant configurations, and system prompts. Uses async MongoDB client for non-blocking database operations.
+
+    ```python
+    # From src/apps/calls/main.py:43
+    mongo_client = AsyncMongoClient(settings.mongodb_uri.get_secret_value())
+    ```
+  </Accordion>
+
+  <Accordion title="Webhook Event Handling" icon="webhook">
+    Secure webhook verification with built-in deduplication and capacity gating. Handles OpenAI SIP call events including incoming calls, hangups, and call completion.
+
+    ```python
+    # From src/apps/calls/api/v1/endpoints/openai_webhook.py:74
+    event = client.webhooks.unwrap(
+        raw_body,
+        headers=headers,
+        secret=settings.openai_webhook_secret.get_secret_value(),
+    )
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Use Cases
+
+Sonore Phone Agent is designed for businesses that need intelligent phone automation:
+
+- **Customer Support**: Handle common inquiries with natural conversations
+- **Appointment Scheduling**: Book meetings and send confirmations
+- **Lead Qualification**: Screen and route high-value prospects
+- **Call Routing**: Transfer calls to appropriate departments or specialists
+- **After-Hours Service**: Provide 24/7 availability for customer needs
+- **Survey Collection**: Gather feedback with conversational interviews
+
+## Technology Stack
+
+<CardGroup cols={3}>
+  <Card title="FastAPI" icon="bolt">
+    High-performance async web framework
+  </Card>
+  <Card title="OpenAI Realtime API" icon="brain">
+    Real-time voice AI capabilities
+  </Card>
+  <Card title="MongoDB" icon="leaf">
+    Scalable document database
+  </Card>
+  <Card title="Python 3.12+" icon="python">
+    Modern Python with async/await
+  </Card>
+  <Card title="WebSockets" icon="plug">
+    Bidirectional streaming connections
+  </Card>
+  <Card title="Pydantic" icon="shield-check">
+    Data validation and settings
+  </Card>
+</CardGroup>
+
+## Getting Started
+
+<Steps>
+  <Step title="Install Dependencies">
+    Set up your Python environment and install required packages
+    ```bash
+    uv venv
+    source .venv/bin/activate
+    uv pip install -e .
+    ```
+  </Step>
+
+  <Step title="Configure Environment">
+    Create your `.env` file with required credentials
+    ```bash
+    OPENAI_API_KEY=sk-...
+    OPENAI_WEBHOOK_SECRET=whsec_...
+    MONGODB_URI=mongodb://localhost:27017
+    ```
+  </Step>
+
+  <Step title="Run the Services">
+    Start the call handler and post-call processor
+    ```bash
+    uvicorn src.apps.calls.main:app --reload
+    uvicorn src.apps.post_call.main:app --port 8001 --reload
+    ```
+  </Step>
+
+  <Step title="Test Your Setup">
+    Verify the system is ready to receive calls
+    ```bash
+    curl http://localhost:8000/health
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  **Ready to dive deeper?** Continue to the [Quickstart Guide](/quickstart) for a complete walkthrough, or explore the [Architecture](/architecture) to understand how everything works together.
+</Note>
+
+## Support and Resources
+
+<CardGroup cols={2}>
+  <Card title="Configuration Guide" icon="gear" href="/configuration/environment">
+    Set up environment variables and system settings
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/webhooks/overview">
+    Explore webhook endpoints and admin APIs
+  </Card>
+  <Card title="Deployment Guide" icon="server" href="/deployment/docker">
+    Deploy with Docker and production best practices
+  </Card>
+  <Card title="Troubleshooting" icon="life-ring" href="/guides/troubleshooting">
+    Common issues and how to resolve them
+  </Card>
+</CardGroup>

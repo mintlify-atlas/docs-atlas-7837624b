@@ -1,0 +1,158 @@
+---
+title: Post-Call Processing Overview
+description: Queue-based asynchronous processing system for call transcripts and summaries
+---
+
+The post-call processing service handles asynchronous processing of completed calls, including transcript assembly, AI-powered summarization, and email notifications.
+
+## Architecture
+
+The service uses a queue-based architecture with the following components:
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant API as POST /api/v1/process
+    participant Queue as CallQueue
+    participant Worker as WorkerLoop
+    participant DB as MongoDB
+    participant OpenAI
+    participant SMTP
+
+    Client->>API: POST process request
+    API->>DB: Check processed_status
+    alt Already completed
+        API-->>Client: 202 (already_completed)
+    else Not completed
+        API->>DB: Set status=pending
+        API->>Queue: Enqueue call
+        API-->>Client: 202 (queued)
+        
+        Queue->>Worker: Dequeue job
+        Worker->>DB: Fetch transcript + metadata
+        Worker->>Worker: Assemble transcript
+        
+        alt Empty transcript
+            Worker->>SMTP: Send empty notification
+        else Has content
+            Worker->>OpenAI: Generate summary
+            Worker->>SMTP: Send summary email
+        end
+        
+        Worker->>DB: Update status=completed
+        Worker->>Queue: Mark done
+    end
+```
+
+## Processing Flow
+
+### 1. Enqueue Request
+
+Calls are enqueued via the `/api/v1/process` endpoint. The system:
+
+- Validates `call_id` and `tenant_id`
+- Checks if the call is already completed (idempotent)
+- Sets MongoDB status to `pending`
+- Adds job to in-memory queue
+
+### 2. Worker Processing
+
+The background worker (`WorkerLoop`) continuously processes jobs:
+
+1. **Dequeue**: Removes job from queue and marks as in-progress
+2. **Fetch Data**: Retrieves transcript and metadata from MongoDB
+3. **Assemble Transcript**: Reconstructs ordered transcript from ASR chunks
+4. **Generate Summary**: Calls OpenAI API for non-empty transcripts
+5. **Send Email**: Delivers summary to configured recipients
+6. **Update Status**: Marks call as `completed` or `failed`
+
+Source: `src/apps/post_call/app/worker_loop.py:69-83`
+
+### 3. Transcript Assembly
+
+Transcripts are assembled from MongoDB using linked-list ordering:
+
+- Items are connected via `previous_item_id` pointers
+- ASR chunks are joined in sequence order
+- User and assistant roles are distinguished
+- Empty transcripts (seq ≤ 2 or no content) trigger fallback flow
+
+Source: `src/apps/post_call/app/utils/transcript.py:181-237`
+
+### 4. AI Summarization
+
+For non-empty transcripts, the worker:
+
+- Sends transcript to OpenAI with structured output schema
+- Receives `PostCallSummary` with:
+  - One-line summary
+  - Caller request
+  - Key points
+  - Actions to take
+  - Contact information
+
+Source: `src/apps/post_call/app/worker_loop.py:429-462`
+
+### 5. Email Notification
+
+Emails are sent via SMTP with:
+
+- HTML body containing summary and transcript
+- Subject line with tenant name and caller number
+- Configured recipient list from tenant config
+- Optional BCC for monitoring
+
+Source: `src/apps/post_call/app/worker_loop.py:464-514`
+
+## Queue Management
+
+The `CallQueue` class manages job lifecycle:
+
+- **Idempotent enqueuing**: Jobs already queued or in-progress are rejected
+- **State tracking**: Separate sets for `queued_keys` and `in_progress_keys`
+- **Thread-safe**: All operations protected by asyncio lock
+
+Source: `src/apps/post_call/app/call_queue.py:18-65`
+
+## Retry Logic
+
+Failed jobs are retried up to 3 times with exponential backoff:
+
+- **Retryable errors**: Network issues, timeouts, 5xx status codes
+- **Non-retryable errors**: Validation errors, 4xx status codes (except 429)
+- **Backoff**: min(2^(attempt-1), 8) seconds
+- **Terminal failure**: Status set to `failed` after max attempts
+
+Source: `src/apps/post_call/app/worker_loop.py:85-152`
+
+## Status States
+
+Calls progress through the following states:
+
+| Status | Description |
+|--------|-------------|
+| `pending` | Queued for processing |
+| `processing` | Currently being processed (internal) |
+| `completed` | Successfully processed and email sent |
+| `failed` | Processing failed after max retries |
+
+Source: `src/models/utils/enums.py:4-8`
+
+## Configuration
+
+The service requires:
+
+- **MongoDB**: Collections for transcripts, metadata, and tenant configs
+- **OpenAI API**: For structured summarization
+- **SMTP**: For email delivery
+- **Tenant Config**: Display name and recipient list per tenant
+
+Source: `src/apps/post_call/main.py:18-41`
+
+## Next Steps
+
+<CardGroup cols={1}>
+  <Card title="Process Endpoint" icon="webhook" href="/api/post-call/processing">
+    Trigger post-call processing for a specific call
+  </Card>
+</CardGroup>

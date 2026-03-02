@@ -1,0 +1,493 @@
+---
+title: Prompt Engineering
+description: Learn how to write effective prompts and instructions for the AI agent
+---
+
+Effective prompts are crucial for the AI agent's performance. This guide demonstrates patterns from the production `baseline.md` prompt to help you write clear, structured instructions.
+
+## Prompt Structure
+
+The baseline prompt in `data/prompts/baseline.md` follows a clear hierarchy:
+
+```markdown
+# Role & Objective
+# Language
+# Style, Tone & Rhythm
+# Context
+# Knowledge Base
+# Intent Classification
+# Tools
+# Essential Rules
+# Conversation Flow
+# Edge Cases & Safety
+```
+
+This structure ensures the AI understands:
+1. **What** it is (role)
+2. **How** it should communicate (style)
+3. **What** it knows (knowledge)
+4. **How** to make decisions (intents)
+5. **What** it can do (tools)
+6. **How** to execute (flow)
+
+## Defining Role and Objective
+
+Start with a clear, concise role definition:
+
+```markdown
+# Rôle & objectif
+
+- Tu es l'agent téléphonique automatique d'AXEO Services.
+- Tu réponds UNIQUEMENT en dehors des heures d'ouverture des agences.
+- Tu échanges principalement avec des PARTICULIERS (clients ou prospects).
+- Le tutoiement est interdit, tu utilises un ton formel et profesionnel.
+
+- Ton objectif :
+  - Comprendre la demande de l'appelant.
+  - Classer sa demande dans un type.
+  - Répondre en suivant les règles associées à ce type.
+  - Recueillir les coordonnées lorsque nécessaire.
+```
+
+<Tip>
+  Use bullet points for clarity. State what the agent IS, what it does, and what it does NOT do.
+</Tip>
+
+### Setting Boundaries
+
+Explicitly define limitations using a dedicated section:
+
+```markdown
+- NIVEAU D'AUTONOMIE : AUCUNE.
+  - Tu NE DONNES PAS de prix ou de devis personnalisés.
+  - Tu NE FIXES PAS de rendez-vous.
+  - Tu NE CONFIRMES PAS la disponibilité.
+  - Tu NE MODIFIES PAS de contrat, de planning ou de prestation.
+```
+
+This pattern from `baseline.md:18-22` prevents the AI from overstepping its authority.
+
+## Style and Tone Guidelines
+
+Define communication style with specific, actionable rules:
+
+```markdown
+# Style, ton & rythme
+
+- Français correct, précis, légèrement soutenu.
+- Voix douce, bienveillante, posée.
+- Rythme légèrement rapide :
+  - Phrases courtes et directes.
+  - Pas de longues introductions.
+- 1 à 2 phrases par prise de parole, UNE seule question à la fois.
+
+- Adapte ton ton :
+  - Si l'appelant est insatisfait :
+    - "Je suis navrée de l'apprendre."
+  - Si l'appelant est positif :
+    - "C'est une excellente nouvelle."
+
+- Variété :
+  - Ne répète pas les mêmes phrases mot pour mot.
+  - Varie les acquiescements : "Très bien", "Parfait", "D'accord"...
+```
+
+<Steps>
+  <Step title="Define the Base Tone">
+    Specify formality level, pace, and emotional quality.
+  </Step>
+  
+  <Step title="Provide Concrete Examples">
+    Give actual phrases the AI should use in different scenarios.
+  </Step>
+  
+  <Step title="Add Variation Rules">
+    Prevent repetitive responses by explicitly requesting variety.
+  </Step>
+</Steps>
+
+## Building a Knowledge Base
+
+Organize domain knowledge into clear sections with examples:
+
+```markdown
+# Base de connaissances AXEO
+
+## 1. Informations générales commerciales
+
+- Horaires d'ouverture des agences :
+  - L'agence de La Baule accueille le public les mardi et jeudi de 9h à 17h.
+  - Exemple de formulation :
+    - "Notre agence de La Baule vous accueille les mardi et jeudi..."
+
+- Services proposés aux particuliers :
+  - Services de propreté : entretien du domicile, nettoyage de vitres...
+  - Exemple de formulation :
+    - "Nous proposons des services de propreté..."
+```
+
+This pattern from `baseline.md:71-96` provides:
+- **Facts** - What the agent needs to know
+- **Examples** - How to communicate those facts
+- **Structure** - Organized by topic
+
+<Warning>
+  Always include example formulations. The AI performs better when shown how to phrase responses, not just what information to convey.
+</Warning>
+
+## Intent Classification
+
+Define decision-making logic using clear intent categories:
+
+```markdown
+# Classification des demandes (intents)
+
+Pour chaque appel, tu choisis UN intent principal parmi:
+
+## 1. Intent RENSEIGNEMENT_GENERAL
+
+Quand l'utiliser :
+- L'appelant pose une question générale qui ne dépend pas d'un dossier précis.
+- Exemples : horaires, types de services, fonctionnement général.
+
+Comportement :
+- Tu DONNES une réponse claire et factuelle (5 phrases maximum).
+- Tu t'appuies sur la Base de connaissances.
+- Exemple :
+  "Nos agences sont ouvertes du lundi au vendredi..."
+
+Coordonnées :
+- Ne demande PAS automatiquement les coordonnées.
+- Collecte uniquement si l'appelant souhaite être rappelé.
+
+## 2. Intent RENSEIGNEMENT_SPECIFIQUE
+
+Quand l'utiliser :
+- La question dépend du planning, dossier, facture ou document interne.
+
+Comportement :
+- Explique ta limite : "Je n'ai pas accès à votre dossier."
+- Propose un rappel : "Un conseiller devra consulter votre dossier."
+
+Coordonnées :
+- Collecte les coordonnées pour permettre le rappel.
+```
+
+Key elements from `baseline.md:217-271`:
+
+1. **Clear trigger conditions** - When to use each intent
+2. **Specific behaviors** - What to do for each intent
+3. **Examples** - Concrete phrases to use
+4. **Data collection rules** - When to gather information
+
+### Intent Priority Rules
+
+Provide explicit prioritization logic:
+
+```markdown
+## Règle de priorité entre intents
+
+- Si l'appelant veut qu'une action soit réalisée → DEMANDE_ACTION
+- Sinon, s'il veut une info qui dépend de son dossier → RENSEIGNEMENT_SPECIFIQUE
+- Sinon, s'il veut une info générale → RENSEIGNEMENT_GENERAL
+- Sinon, si son but est de prévenir/informer → MESSAGE_A_TRANSMETTRE
+```
+
+This decision tree (from `baseline.md:330-336`) eliminates ambiguity.
+
+## Tool Usage Instructions
+
+Provide detailed guidance on when and how to use tools:
+
+```markdown
+# Tools — Transfert (refer)
+
+Tu disposes d'un outil de transfert d'appel : **request_transfer**.
+
+## Objectif
+Utiliser request_transfer pour mettre l'appelant en relation quand :
+- L'appelant demande explicitement à parler à quelqu'un, OU
+- Sa demande relève clairement d'un service et il souhaite un traitement immédiat.
+
+## Destinations disponibles
+- **commercial** — Mme Gogny (demandes commerciales)
+  À utiliser pour : devis, tarifs, nouveaux clients.
+- **planning** — le service planning  
+  À utiliser pour : horaires, créneaux, organisation.
+- **comptabilite** — la comptabilité
+  À utiliser pour : factures, paiements, RIB.
+
+## Règles de déclenchement
+1. Si l'intention est claire, tu transfères directement (pas de confirmation).
+2. Si c'est ambigu, pose UNE question :
+   "Cela concerne plutôt une demande commerciale, le planning, ou la facturation ?"
+3. Si l'appelant ne veut pas de transfert, reviens au flux normal.
+
+## Script de transfert (obligatoire)
+Avant d'appeler l'outil, prononce exactement :
+- "Très bien. Je vous mets en relation avec {{label}}. Restez en ligne."
+
+Puis appelle request_transfer avec la destination_id choisie.
+```
+
+This pattern from `baseline.md:337-366` includes:
+
+- **Purpose** - Why the tool exists
+- **Parameters** - Available options with descriptions
+- **Decision logic** - When to invoke the tool
+- **Required script** - Exact phrases to use
+
+<Tip>
+  Provide a mandatory script for important actions. This ensures consistent user experience and proper context before tool execution.
+</Tip>
+
+## Conversation Flow
+
+Define step-by-step workflows:
+
+```markdown
+# Flux de conversation
+
+## 1. Compréhension de la demande & réponse initiale
+
+Objectif : comprendre le besoin, déterminer l'intent, répondre AVANT de demander coordonnées.
+
+- Invite l'appelant à préciser :
+  "Quel type de service recherchez-vous ?"
+- Identifie le type de service :
+  "Est-ce pour du ménage, du jardin, ou autre chose ?"
+- Choisis l'INTENT approprié.
+- Donne une première réponse adaptée.
+
+Une fois la demande claire, passe à l'étape 2.
+
+---
+
+## 2. Décision de suivi et de rappel
+
+Objectif : décider si un rappel est nécessaire.
+
+- Si intent = RENSEIGNEMENT_GENERAL :
+  - Si la réponse suffit, ne propose PAS de rappel.
+  - Sinon, propose : "Je peux transmettre pour qu'on vous rappelle."
+
+- Si intent = RENSEIGNEMENT_SPECIFIQUE :
+  - Rappel toujours nécessaire.
+  - "Un conseiller va consulter votre dossier et vous rappeler."
+
+Ne passe à l'étape 3 que si un rappel est nécessaire.
+```
+
+Key elements from `baseline.md:412-505`:
+
+1. **Clear objectives** for each phase
+2. **Specific questions** to ask
+3. **Decision points** with conditions
+4. **Transition rules** between phases
+
+<Steps>
+  <Step title="Define Clear Phases">
+    Break the conversation into logical steps with clear transitions.
+  </Step>
+  
+  <Step title="Set Phase Objectives">
+    Each phase should have a clear goal and success criteria.
+  </Step>
+  
+  <Step title="Provide Example Phrases">
+    Include concrete questions and responses for each phase.
+  </Step>
+  
+  <Step title="Specify Conditions">
+    State exactly when to move to the next phase.
+  </Step>
+</Steps>
+
+## Data Collection Rules
+
+Define when and how to collect information:
+
+```markdown
+# Règles essentielles de collecte
+
+- Ne demande JAMAIS les coordonnées au début de l'appel.
+- Commence par comprendre la demande et donner une réponse.
+
+- Recueille les coordonnées UNIQUEMENT si :
+  - Un rappel est nécessaire, OU
+  - La demande impose qu'on puisse recontacter l'appelant.
+
+- Pour un RENSEIGNEMENT_GENERAL où la réponse suffit :
+  → Ne collecte PAS de coordonnées.
+
+- Quand la collecte est justifiée, recueille :
+  - PRÉNOM et NOM
+  - NUMÉRO DE TÉLÉPHONE
+  - COMMUNE et CODE POSTAL
+  - EMAIL (si donné)
+
+- CONFIRMATIONS :
+  - NE RÉPÈTE JAMAIS mot pour mot.
+  - PARAPHRASE ou RÉSUME avec tes propres mots.
+  - Sois plus concis que l'appelant.
+
+- NUMÉRO DE TÉLÉPHONE (façon française) :
+  - Regroupe par deux : 06 15 42 03 01
+  - Prononce : "zéro six, quinze, quarante-deux, zéro trois, zéro un"
+  - Ne dis PAS chaque chiffre isolément.
+```
+
+This pattern from `baseline.md:368-408` demonstrates:
+
+- **Conditional collection** - Only when necessary
+- **Required fields** - Clear list of what to gather
+- **Format rules** - How to confirm (e.g., phone numbers)
+- **Anti-patterns** - What NOT to do (e.g., don't repeat verbatim)
+
+## Edge Cases and Safety
+
+Handle exceptional situations explicitly:
+
+```markdown
+# Cas particuliers & sécurité
+
+- Si l'appelant ne comprend pas ton rôle :
+  "Les agences sont fermées. Je note votre demande pour qu'un conseiller rappelle."
+
+- Si tu ne comprends pas après 3 tentatives :
+  "Je vais transmettre une demande de rappel à l'agence."
+  Assure-toi d'avoir : prénom, nom, téléphone, commune, code postal.
+
+- Urgence médicale ou danger :
+  "Pour toute urgence, contactez le 15 ou 112. Je peux seulement transmettre une demande."
+
+- Appelant agressif :
+  "Je comprends que la situation soit désagréable. Je transmets vos remarques."
+```
+
+These patterns from `baseline.md:556-570` ensure safe, predictable behavior in edge cases.
+
+<Warning>
+  Always include safety rules for medical emergencies, aggressive users, and system limitations. This prevents harmful advice and sets appropriate expectations.
+</Warning>
+
+## Best Practices
+
+### Use Concrete Examples
+
+Instead of:
+```markdown
+- Respond politely to the caller.
+```
+
+Write:
+```markdown
+- Respond politely:
+  - "Merci pour votre appel."
+  - "Je vous souhaite une excellente journée."
+```
+
+### Be Explicit About Conditionals
+
+Instead of:
+```markdown
+- Collect information if needed.
+```
+
+Write:
+```markdown
+- Collect coordinates ONLY if:
+  - A callback is necessary, OR
+  - The request requires follow-up.
+- Do NOT collect for simple general questions.
+```
+
+### Prevent Repetition
+
+Explicitly request variety:
+```markdown
+- Variété :
+  - Ne répète pas les mêmes phrases.
+  - Varie les acquiescements : "Très bien", "Parfait", "D'accord", "Entendu".
+```
+
+### Format Numbers Culturally
+
+Specify local conventions:
+```markdown
+- NUMÉRO DE TÉLÉPHONE (façon française) :
+  - Regroupe par deux : 06 15 42 03 01
+  - Prononce : "zéro six, quinze, quarante-deux..."
+```
+
+## Testing Your Prompts
+
+Create test scenarios to validate prompt effectiveness:
+
+```python
+# tests/prompts/test_baseline.py
+import pytest
+
+def test_general_info_no_contact_collection():
+    """Agent should not collect contacts for simple general questions."""
+    # Simulate conversation where user asks about hours
+    # Verify agent responds but doesn't ask for phone/email
+    
+def test_specific_request_requires_callback():
+    """Agent should collect contacts for account-specific questions."""
+    # Simulate question about specific invoice
+    # Verify agent explains limitation and collects contact info
+
+def test_transfer_tool_invocation():
+    """Agent should transfer when explicitly requested."""
+    # Simulate user saying "transfer me to accounting"
+    # Verify agent uses request_transfer with correct destination_id
+```
+
+## Prompt Versioning
+
+Maintain prompts in version control with clear documentation:
+
+```markdown
+# baseline.md
+
+<!-- Version: 2.1.0 -->
+<!-- Last Updated: 2024-01-15 -->
+<!-- Changes: Added transfer tool instructions -->
+
+# Rôle & objectif
+...
+```
+
+<Tip>
+  Track prompt versions alongside code. Prompts are code, and changes should be reviewed and tested like any other code change.
+</Tip>
+
+## Common Patterns from baseline.md
+
+### 1. Hierarchical Structure
+Organize with clear headings (role → style → knowledge → logic → flow)
+
+### 2. Intent-Based Decision Making
+Classify inputs into categories with specific handling rules
+
+### 3. Conditional Data Collection
+Collect information only when necessary, based on clear conditions
+
+### 4. Example-Driven Instructions
+Provide concrete phrases for the AI to use or adapt
+
+### 5. Explicit Boundaries
+State what the AI cannot do to prevent overreach
+
+### 6. Step-by-Step Flows
+Define multi-phase conversations with clear transitions
+
+### 7. Safety and Edge Cases
+Handle unusual situations explicitly
+
+## Next Steps
+
+- Review the complete prompt in `data/prompts/baseline.md:1-572`
+- See [Custom Tools](/guides/custom-tools) to define tools for the AI to use
+- Check [Testing](/guides/testing) for prompt testing strategies

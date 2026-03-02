@@ -1,0 +1,87 @@
+---
+title: "List Calls"
+description: "Get all active call sessions and pending calls"
+---
+
+## Endpoint
+
+```
+GET /api/v1/calls
+```
+
+Retrieve a list of all active call sessions currently managed by the system, along with pending call IDs waiting to be processed.
+
+## Authentication
+
+This endpoint requires admin authentication using the `X-Admin-Token` header.
+
+<ParamField header="X-Admin-Token" type="string" required>
+  Admin authentication token configured in your environment settings
+</ParamField>
+
+## Response
+
+Returns a JSON object containing active calls and pending call IDs.
+
+<ResponseField name="calls" type="array">
+  List of active call session objects
+  
+  <Expandable title="call object">
+    <ResponseField name="call_id" type="string">
+      Unique identifier for the call session
+    </ResponseField>
+    
+    <ResponseField name="status" type="string">
+      Current status of the call session. Possible values:
+      - `NEW` - Session created but not yet running
+      - `RUNNING` - Call session is actively running
+      - `STOPPING` - Session is in the process of stopping
+      - `STOPPED` - Session has been stopped
+      - `COMPLETED` - Session completed normally
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="pending_call_ids" type="array">
+  List of call IDs waiting to be accepted and started. These are calls that have been queued but not yet allocated to a call session.
+</ResponseField>
+
+## Example Request
+
+```bash
+curl -X GET https://your-domain.com/api/v1/calls \
+  -H "X-Admin-Token: your-admin-token"
+```
+
+## Example Response
+
+```json
+{
+  "calls": [
+    {
+      "call_id": "call_abc123",
+      "status": "RUNNING"
+    },
+    {
+      "call_id": "call_def456",
+      "status": "NEW"
+    }
+  ],
+  "pending_call_ids": [
+    "call_ghi789",
+    "call_jkl012"
+  ]
+}
+```
+
+## Use Cases
+
+- **Monitoring**: Track the number and status of active calls
+- **Debugging**: Identify calls stuck in specific states
+- **Capacity Planning**: See pending calls waiting for available capacity
+- **System Health**: Verify the call management system is processing requests
+
+## Related Endpoints
+
+- [GET /api/v1/metrics/live](/api/admin/metrics) - Get detailed metrics about call processing
+- [GET /api/v1/health](/api/admin/health) - Check system health status
